@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>MineX</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+       background:#0d1117;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+  #coin{width:180px;height:180px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:80px;
+        background:radial-gradient(circle at 35% 30%,#ffe27a,#d99a00);box-shadow:0 0 45px #d99a0066}
+  .on #coin{animation:p 1.6s ease-in-out infinite}
+  @keyframes p{50%{transform:scale(1.07)}}
+  #balance{font-size:40px;font-weight:700}
+  .muted{color:#8b949e}
+  button{width:80%;max-width:320px;padding:16px;border:0;border-radius:14px;font-size:18px;font-weight:700;background:#2f81f7;color:#fff}
+  button:disabled{background:#21262d;color:#8b949e}
+</style>
+</head>
+<body>
+  <div id="coin">⛏️</div>
+  <div><div class="muted">Balance</div><div id="balance">— MNX</div></div>
+  <div class="muted">Mined today: <span id="today">0.00</span> MNX</div>
+  <button id="start" disabled>Loading…</button>
+  <div class="muted" id="msg">410 MNX per day</div>
+<script>
+const API = "https://glnifsdlymhagudishjq.supabase.co/functions/v1/minex-api";
+const RATE = 410;
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+const $ = (id) => document.getElementById(id);
+let startedAt = null;
+
+async function call(action) {
+  $("start").disabled = true;
+  try {
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Init-Data": tg.initData },
+      body: JSON.stringify({ action }),
+    });
+    if (!res.ok) throw new Error(res.status);
+    const s = await res.json();
+    startedAt = s.mining_started_at ? Date.parse(s.mining_started_at) : null;
+    $("balance").textContent = Number(s.balance).toFixed(2) + " MNX";
+    $("start").textContent = startedAt ? "Mining active" : "Start Mining";
+    $("start").disabled = !!startedAt;
+    document.body.classList.toggle("on", !!startedAt);
+    $("msg").textContent = "410 MNX per day";
+  } catch (e) {
+    $("msg").textContent = tg.initData ? "Connection error (" + e.message + ")" : "Open this app inside Telegram";
+    $("start").textContent = "Retry";
+    $("start").disabled = false;
+  }
+}
+
+// Live estimate only; the real reward is calculated on the server
+setInterval(() => {
+  if (!startedAt) return;
+  const dayStart = new Date().setUTCHours(0, 0, 0, 0);
+  const seconds = Math.max(0, Date.now() - Math.max(dayStart, startedAt)) / 1000;
+  $("today").textContent = (RATE * Math.min(1, seconds / 86400)).toFixed(2);
+}, 1000);
+
+$("start").onclick = () => call("start");
+call("me");
+</script>
+</body>
+</html>
